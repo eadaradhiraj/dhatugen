@@ -45,6 +45,13 @@ describe('Search Query Readings', () => {
     // Should not crash and should produce at least the literal fallback.
     expect(devaReadings.size).toBeGreaterThan(0);
   });
+
+  it('proposes लृट् for HK lRT and अस्थाः for माङ्योगे स्थाः', () => {
+    const { devaReadings: lrtDeva } = buildQueryReadings('lRT');
+    expect(lrtDeva.has('लृट्')).toBe(true);
+    const { devaReadings: sthaDeva } = buildQueryReadings('स्थाः');
+    expect(sthaDeva.has('अस्थाः')).toBe(true);
+  });
 });
 
 describe('Search Detail Labels', () => {

@@ -2909,6 +2909,13 @@ export function krt_subanta(family: string, krt: string, field: string, value: s
 export function krut_table_json(krut_json: string, baseindex: string): string;
 
 /**
+ * Negative (`नञ्` 2.2.6) unrolled positive candidates (`अ-`/`अन्-`) for fallback
+ * lookup when direct and upasarga-split searches find no corpus hit
+ * (e.g. `अप्रतिजिघृक्षुः` → `("अ", "प्रतिजिघृक्षुः")`, `अनिच्छन्` → `("अन्", "इच्छन्")`).
+ */
+export function nanj_candidates(query: string): string;
+
+/**
  * Upasarga-prefixed surfaces for a stack + base form (Devanagari or SLP1).
  */
 export function prefixed_forms(stack: string, base: string): string;

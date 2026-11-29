@@ -18,6 +18,7 @@ export const index_query_family: (a: number, b: number, c: number, d: number, e:
 export const index_shard: (a: number, b: number, c: number, d: number) => void;
 export const krt_subanta: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => void;
 export const krut_table_json: (a: number, b: number, c: number, d: number, e: number) => void;
+export const nanj_candidates: (a: number, b: number, c: number) => void;
 export const prefixed_forms: (a: number, b: number, c: number, d: number, e: number) => void;
 export const prefixed_krut_row: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number) => void;
 export const prefixed_table: (a: number, b: number, c: number, d: number, e: number) => void;

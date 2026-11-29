@@ -146,8 +146,29 @@ export function buildQueryReadings(query: string): { devaReadings: Set<string>; 
     }
     slp1Readings.add(cleanQuery);
   }
+  try {
+    const qc: any = WasmEngine.queryCandidates(cleanQuery);
+    if (qc && qc.ok && Array.isArray(qc.deva)) {
+      for (const d of qc.deva) {
+        if (d) {
+          devaReadings.add(d);
+          slp1Readings.add(transliterate(d, 'slp1', 'deva'));
+        }
+      }
+    }
+  } catch {}
   return { devaReadings, slp1Readings };
 }
+
+const CANONICAL_UPASARGAS = [
+  'प्र', 'परा', 'अप', 'सम्', 'अनु', 'अव', 'निस्', 'निर्', 'दुस्', 'दुर्', 'वि', 'आ',
+  'नि', 'अधि', 'अपि', 'अति', 'सु', 'उत्', 'उद्', 'अभि', 'प्रति', 'परि', 'उप',
+  'दुर् + वि', 'दुस् + वि', 'सम् + उत्', 'सम् + उद्', 'सम् + अधि', 'अधि + आ', 'अनु + आ', 'सम् + आ',
+  'वि + अति', 'वि + नि', 'प्रति + आ', 'सम् + प्र', 'सम् + उप', 'अनु + प्र', 'सम् + उप + आ',
+  'प्रादुस्', 'आविस्', 'अन्तर्', 'तिरस्', 'अलम्', 'पुरस्', 'नमस्', 'साक्षात्',
+];
+let splitterBooted = false;
+const loadedSplitShards = new Set<string>();
 
 export function handleSearch(query: string, options: SearchCommandOptions): void {
   const format: OutputFormat = options.json ? 'json' : (options.format || 'table');
@@ -318,6 +339,92 @@ if (!options.dhatu && fs.existsSync(shardDir)) {
       if (results.length > 0) { hit = true; break; }
     }
     if (hit) break;
+  }
+
+  // Upasarga split + verify fallback for compositional / unlisted multi-prefix forms
+  if (results.length === 0) {
+    if (!splitterBooted) {
+      WasmEngine.splitInit(CANONICAL_UPASARGAS);
+      splitterBooted = true;
+    }
+    const qc: any = WasmEngine.queryCandidates(cleanQuery);
+    const splitQueryStr = (qc && qc.ok && Array.isArray(qc.deva) && qc.deva[0]) || queryDevaList[0] || cleanQuery;
+    const splits = WasmEngine.splitQuery(splitQueryStr, 256);
+    for (const s of splits.slice(0, 48)) {
+      if (results.length >= limit) break;
+      const shardNum = String(s.shard).padStart(2, '0');
+      const cacheKey = `b${s.shard}`;
+      if (!loadedSplitShards.has(cacheKey)) {
+        const shardFile = path.join(shardDir, `shard-${shardNum}.index.json`);
+        if (fs.existsSync(shardFile)) {
+          WasmEngine.indexLoadKey(cacheKey, fs.readFileSync(shardFile, 'utf8'));
+          loadedSplitShards.add(cacheKey);
+        }
+      }
+      const vHits = WasmEngine.verifySplit(splitQueryStr, s.stack, s.base);
+      for (const vh of vHits) {
+        if (results.length >= limit) break;
+        const inner = vh.base || {};
+        const dhatuId = vh.baseindex;
+        const entry = DhatuRepository.getDhatu(dhatuId);
+        const opadesha = entry?.info.find(i => i.name === 'OpadeSikasvarUpam')?.value || dhatuId;
+        const artha = entry?.info.find(i => i.name === 'arTaH')?.value || '';
+        const gana = entry?.info.find(i => i.name === 'gaRaH')?.value || '';
+        const seenKey = `${dhatuId}|prefixed|${inner.family || ''}|${inner.lakara || inner.krt || ''}|${inner.prayoga || ''}|${inner.pos ?? ''}|${vh.stack || ''}`;
+        if (seenShard.has(seenKey)) continue;
+        seenShard.add(seenKey);
+        results.push({
+          dhatuId,
+          dhatuName: opadesha,
+          gana,
+          meaning: artha,
+          matchType: 'prefixed',
+          form: splitQueryStr,
+          family: inner.family || '',
+          prayoga: inner.prayoga,
+          lakara: inner.lakara,
+          pratyaya: inner.krt,
+          slot: typeof inner.pos === 'number' ? String(inner.pos) : undefined,
+          prefix: vh.stack,
+          vibhakti: inner.vibhakti,
+          vacana: inner.vacana,
+        });
+      }
+    }
+  }
+
+  // Pāṇinian नञ् negation fallback (अ-/अन्-) when still 0 hits
+  if (results.length === 0) {
+    const nanjSeen = new Set<string>();
+    const nanjAll: Array<{ prefix: string; base: string }> = [];
+    for (const qCand of [cleanQuery, ...queryDevaList]) {
+      for (const nc of WasmEngine.nanjCandidates(qCand)) {
+        if (!nanjSeen.has(nc.base)) {
+          nanjSeen.add(nc.base);
+          nanjAll.push(nc);
+        }
+      }
+    }
+    for (const nc of nanjAll) {
+      for (const { dir } of TIER_DIRS) {
+        const shardRes = WasmEngine.indexShard(nc.base, 256);
+        if (!(shardRes.ok && shardRes.shard !== undefined)) continue;
+        const shardNum = String(shardRes.shard).padStart(2, '0');
+        const shardFile = path.join(dir, `shard-${shardNum}.index.json`);
+        if (!fs.existsSync(shardFile)) continue;
+        const idxFile = shardFile.replace('.index.json', '.idx.bin');
+        const matches = fs.existsSync(idxFile)
+          ? idxLookup(dir, shardNum, nc.base)
+          : extractShardForms(fs.readFileSync(shardFile, 'utf8'), nc.base);
+        for (const m of matches) {
+          if (m[1] === 't' || (m[1] === 'p' && m[3] === 't')) continue;
+          pushShardRow(m, nc.base);
+          if (results.length >= limit) break;
+        }
+        if (results.length > 0) break;
+      }
+      if (results.length > 0) break;
+    }
   }
 }
 

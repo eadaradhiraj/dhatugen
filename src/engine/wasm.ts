@@ -218,4 +218,57 @@ export class WasmEngine {
       return { ok: false, tables: [], error: e.message };
     }
   }
+
+  /** Load one sharded index payload under cache key `key`. */
+  static indexLoadKey(key: string, jsonText: string): boolean {
+    try {
+      const res = JSON.parse(rawWasm().index_load_key(key, jsonText));
+      return Boolean(res && res.ok);
+    } catch {
+      return false;
+    }
+  }
+
+  /** Unroll Pāṇinian नञ् negation (अ-/अन्-) candidates for fallback lookup. */
+  static nanjCandidates(query: string): Array<{ prefix: string; base: string }> {
+    try {
+      const res = JSON.parse(rawWasm().nanj_candidates(query));
+      if (res && res.ok && Array.isArray(res.candidates)) return res.candidates;
+      const deva = transliterate(query, 'deva', 'slp1');
+      const retry = JSON.parse(rawWasm().nanj_candidates(deva));
+      return retry && retry.ok && Array.isArray(retry.candidates) ? retry.candidates : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /** Initialize upasarga surface splitter map from stack list. */
+  static splitInit(stacks: string[]): boolean {
+    try {
+      const res = JSON.parse(rawWasm().split_init(JSON.stringify(stacks)));
+      return Boolean(res && res.ok);
+    } catch {
+      return false;
+    }
+  }
+
+  /** Generate candidate (stack, base, shard) splits for a prefixed form. */
+  static splitQuery(query: string, shards: number = 256): Array<{ stack: string; base: string; shard: number }> {
+    try {
+      const res = JSON.parse(rawWasm().split_query(query, shards));
+      return res && res.ok && Array.isArray(res.splits) ? res.splits : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /** Soundness-verify one (stack, base) split against loaded shards. */
+  static verifySplit(query: string, stack: string, base: string): any[] {
+    try {
+      const res = JSON.parse(rawWasm().verify_split(query, stack, base));
+      return res && res.ok && Array.isArray(res.hits) ? res.hits : [];
+    } catch {
+      return [];
+    }
+  }
 }

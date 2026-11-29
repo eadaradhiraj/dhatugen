@@ -31,4 +31,17 @@ describe('WASM Engine Bindings', () => {
     const forms = WasmEngine.prefixedForms('प्र', 'भवति');
     expect(forms).toContain('प्रभवति');
   });
+
+  it('analyzes pausa consonant stems (परिव्राट्/वाक्), नञ् negations, and HK lRT', () => {
+    const res = WasmEngine.subantaAnalyze('परिव्राट्');
+    expect(res.ok).toBe(true);
+    expect(res.analyses.some(a => a.stem === 'परिव्राज्' && a.class === 'jas-m')).toBe(true);
+    expect(res.tables.some(t => t.stem === 'परिव्राज्' && t.class === 'jas-m')).toBe(true);
+
+    const nanj = WasmEngine.nanjCandidates('अप्रतिजिघृक्षुः');
+    expect(nanj.some(c => c.prefix === 'अ' && c.base === 'प्रतिजिघृक्षुः')).toBe(true);
+
+    const qc: any = WasmEngine.queryCandidates('lRT');
+    expect(qc.deva).toContain('लृट्');
+  });
 });
