@@ -347,49 +347,71 @@ if (!options.dhatu && fs.existsSync(shardDir)) {
       WasmEngine.splitInit(CANONICAL_UPASARGAS);
       splitterBooted = true;
     }
-    const qc: any = WasmEngine.queryCandidates(cleanQuery);
-    const splitQueryStr = (qc && qc.ok && Array.isArray(qc.deva) && qc.deva[0]) || queryDevaList[0] || cleanQuery;
-    const splits = WasmEngine.splitQuery(splitQueryStr, 256);
-    for (const s of splits.slice(0, 48)) {
-      if (results.length >= limit) break;
-      const shardNum = String(s.shard).padStart(2, '0');
-      const cacheKey = `b${s.shard}`;
-      if (!loadedSplitShards.has(cacheKey)) {
-        const shardFile = path.join(shardDir, `shard-${shardNum}.index.json`);
-        if (fs.existsSync(shardFile)) {
-          WasmEngine.indexLoadKey(cacheKey, fs.readFileSync(shardFile, 'utf8'));
-          loadedSplitShards.add(cacheKey);
+    const splitQueries: string[] = [];
+    const seenSplitQ = new Set<string>();
+    try {
+      const qc: any = WasmEngine.queryCandidates(cleanQuery);
+      if (qc && qc.ok && Array.isArray(qc.deva)) {
+        for (const d of qc.deva) {
+          if (d && hasDevaChars(d) && !seenSplitQ.has(d)) {
+            seenSplitQ.add(d);
+            splitQueries.push(d);
+          }
         }
       }
-      const vHits = WasmEngine.verifySplit(splitQueryStr, s.stack, s.base);
-      for (const vh of vHits) {
-        if (results.length >= limit) break;
-        const inner = vh.base || {};
-        const dhatuId = vh.baseindex;
-        const entry = DhatuRepository.getDhatu(dhatuId);
-        const opadesha = entry?.info.find(i => i.name === 'OpadeSikasvarUpam')?.value || dhatuId;
-        const artha = entry?.info.find(i => i.name === 'arTaH')?.value || '';
-        const gana = entry?.info.find(i => i.name === 'gaRaH')?.value || '';
-        const seenKey = `${dhatuId}|prefixed|${inner.family || ''}|${inner.lakara || inner.krt || ''}|${inner.prayoga || ''}|${inner.pos ?? ''}|${vh.stack || ''}`;
-        if (seenShard.has(seenKey)) continue;
-        seenShard.add(seenKey);
-        results.push({
-          dhatuId,
-          dhatuName: opadesha,
-          gana,
-          meaning: artha,
-          matchType: 'prefixed',
-          form: splitQueryStr,
-          family: inner.family || '',
-          prayoga: inner.prayoga,
-          lakara: inner.lakara,
-          pratyaya: inner.krt,
-          slot: typeof inner.pos === 'number' ? String(inner.pos) : undefined,
-          prefix: vh.stack,
-          vibhakti: inner.vibhakti,
-          vacana: inner.vacana,
-        });
+    } catch {}
+    for (const d of queryDevaList) {
+      if (!seenSplitQ.has(d)) {
+        seenSplitQ.add(d);
+        splitQueries.push(d);
       }
+    }
+
+    for (const splitQueryStr of splitQueries) {
+      if (results.length >= limit) break;
+      const splits = WasmEngine.splitQuery(splitQueryStr, 256);
+      for (const s of splits.slice(0, 48)) {
+        if (results.length >= limit) break;
+        const shardNum = String(s.shard).padStart(2, '0');
+        const cacheKey = `b${s.shard}`;
+        if (!loadedSplitShards.has(cacheKey)) {
+          const shardFile = path.join(shardDir, `shard-${shardNum}.index.json`);
+          if (fs.existsSync(shardFile)) {
+            WasmEngine.indexLoadKey(cacheKey, fs.readFileSync(shardFile, 'utf8'));
+            loadedSplitShards.add(cacheKey);
+          }
+        }
+        const vHits = WasmEngine.verifySplit(splitQueryStr, s.stack, s.base);
+        for (const vh of vHits) {
+          if (results.length >= limit) break;
+          const inner = vh.base || {};
+          const dhatuId = vh.baseindex;
+          const entry = DhatuRepository.getDhatu(dhatuId);
+          const opadesha = entry?.info.find(i => i.name === 'OpadeSikasvarUpam')?.value || dhatuId;
+          const artha = entry?.info.find(i => i.name === 'arTaH')?.value || '';
+          const gana = entry?.info.find(i => i.name === 'gaRaH')?.value || '';
+          const seenKey = `${dhatuId}|prefixed|${inner.family || ''}|${inner.lakara || inner.krt || ''}|${inner.prayoga || ''}|${inner.pos ?? ''}|${vh.stack || ''}`;
+          if (seenShard.has(seenKey)) continue;
+          seenShard.add(seenKey);
+          results.push({
+            dhatuId,
+            dhatuName: opadesha,
+            gana,
+            meaning: artha,
+            matchType: 'prefixed',
+            form: splitQueryStr,
+            family: inner.family || '',
+            prayoga: inner.prayoga,
+            lakara: inner.lakara,
+            pratyaya: inner.krt,
+            slot: typeof inner.pos === 'number' ? String(inner.pos) : undefined,
+            prefix: vh.stack,
+            vibhakti: inner.vibhakti,
+            vacana: inner.vacana,
+          });
+        }
+      }
+      if (results.length > 0) break;
     }
   }
 
@@ -512,38 +534,79 @@ if (results.length === 0 && options.dhatu) {
       if (results.length >= limit) break;
     }
 
-    // 3. Search Upasarga Forms
+    // 3. Search Upasarga Forms (attaching nested conjugations and participles)
     if (entry.upasarga_forms) {
-      for (const [pfx, conjMap] of Object.entries(entry.upasarga_forms)) {
-        for (const [conjKey, lakaras] of Object.entries(conjMap as Record<string, any>)) {
-          if (!lakaras || typeof lakaras !== 'object') continue;
-          for (const [lakara, slots] of Object.entries(lakaras as Record<string, any>)) {
-            if (!Array.isArray(slots)) continue;
-            for (let slotIdx = 0; slotIdx < slots.length; slotIdx++) {
-              const slotVal = slots[slotIdx];
-              const variants = String(slotVal).split(/[,;\/]/).map(v => v.trim());
-              for (const v of variants) {
-                const vSlp1 = transliterate(v, 'slp1');
-                if (slp1Readings.has(vSlp1) || devaReadings.has(v)) {
-                  results.push({
-                    dhatuId: id,
-                    dhatuName: opadesha,
-                    gana,
-                    meaning: artha,
-                    matchType: 'prefixed',
-                    form: v,
-                    prefix: pfx,
-                    family: conjKey,
-                    lakara,
-                  });
-                  if (results.length >= limit) break;
+      for (const [pfx, pfxObj] of Object.entries(entry.upasarga_forms)) {
+        const conjMap = (pfxObj as any)?.conjugations || pfxObj;
+        if (conjMap && typeof conjMap === 'object') {
+          for (const [conjKey, lakaras] of Object.entries(conjMap as Record<string, any>)) {
+            if (!lakaras || typeof lakaras !== 'object') continue;
+            for (const [lakara, slots] of Object.entries(lakaras as Record<string, any>)) {
+              if (!Array.isArray(slots)) continue;
+              for (let slotIdx = 0; slotIdx < slots.length; slotIdx++) {
+                const slotVal = slots[slotIdx];
+                const variants = String(slotVal).split(/[,;\/]/).map(v => v.trim());
+                for (const v of variants) {
+                  const vSlp1 = transliterate(v, 'slp1');
+                  if (slp1Readings.has(vSlp1) || devaReadings.has(v)) {
+                    results.push({
+                      dhatuId: id,
+                      dhatuName: opadesha,
+                      gana,
+                      meaning: artha,
+                      matchType: 'prefixed',
+                      form: v,
+                      prefix: pfx,
+                      family: conjKey,
+                      lakara,
+                    });
+                    if (results.length >= limit) break;
+                  }
                 }
+                if (results.length >= limit) break;
               }
               if (results.length >= limit) break;
             }
             if (results.length >= limit) break;
           }
-          if (results.length >= limit) break;
+        }
+        const partMap = (pfxObj as any)?.participles;
+        if (partMap && typeof partMap === 'object' && results.length < limit) {
+          for (const [fam, participles] of Object.entries(partMap as Record<string, any>)) {
+            if (!participles || typeof participles !== 'object') continue;
+            for (const [pratyaya, val] of Object.entries(participles as Record<string, any>)) {
+              const items = Array.isArray(val) ? val : [val];
+              for (const item of items) {
+                const forms = typeof item === 'string'
+                  ? item.split(',')
+                  : [item?.base, item?.m, item?.f, item?.n];
+                for (const f of forms) {
+                  if (!f) continue;
+                  for (const v of String(f).split(/[,;\/]/).map(s => s.trim())) {
+                    const vSlp1 = transliterate(v, 'slp1');
+                    if (slp1Readings.has(vSlp1) || devaReadings.has(v)) {
+                      results.push({
+                        dhatuId: id,
+                        dhatuName: opadesha,
+                        gana,
+                        meaning: artha,
+                        matchType: 'prefixed',
+                        form: v,
+                        prefix: pfx,
+                        family: fam,
+                        pratyaya,
+                      });
+                      if (results.length >= limit) break;
+                    }
+                  }
+                  if (results.length >= limit) break;
+                }
+                if (results.length >= limit) break;
+              }
+              if (results.length >= limit) break;
+            }
+            if (results.length >= limit) break;
+          }
         }
         if (results.length >= limit) break;
       }

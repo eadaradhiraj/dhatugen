@@ -51,6 +51,8 @@ describe('Search Query Readings', () => {
     expect(lrtDeva.has('लृट्')).toBe(true);
     const { devaReadings: sthaDeva } = buildQueryReadings('स्थाः');
     expect(sthaDeva.has('अस्थाः')).toBe(true);
+    const { devaReadings: adhyDeva } = buildQueryReadings('aDyAruham');
+    expect(adhyDeva.has('अध्यारुहम्')).toBe(true);
   });
 });
 

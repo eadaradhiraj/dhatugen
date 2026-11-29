@@ -44,4 +44,23 @@ describe('WASM Engine Bindings', () => {
     const qc: any = WasmEngine.queryCandidates('lRT');
     expect(qc.deva).toContain('लृट्');
   });
+
+  it('derives prefixed krdantas live via derivePrefixedKrut', () => {
+    expect(WasmEngine.engineCategory('shuddha', 'krut')).toBe('krut');
+    const satf = WasmEngine.derivePrefixedKrut(
+      'प्र',
+      '01.0001',
+      'shuddha',
+      'शतृ',
+      [{ base: 'भवत्', m: 'भवन्', f: 'भवन्ती', n: 'भवत्' }],
+      'BU',
+      'krut',
+      '',
+      ''
+    );
+    expect(satf.some(r => r.m.includes('प्रभवन्'))).toBe(true);
+
+    const lyap = WasmEngine.derivePrefixedKrut('अपि', '01.0001', 'shuddha', 'ल्यप्', [], 'BU', 'krut', '', '');
+    expect(lyap.some(r => r.base === 'अपिभूय')).toBe(true);
+  });
 });

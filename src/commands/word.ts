@@ -15,6 +15,50 @@ export interface WordCommandOptions {
   json?: boolean;
 }
 
+type Matrix = Record<string, { eka: string[]; dvi: string[]; bahu: string[] }>;
+
+function wasmCellsToMatrix(cells: Array<{ vibhakti: string; vacana: string; forms: string[] }>): Matrix {
+  const matrix: Matrix = {
+    praTamA: { eka: [], dvi: [], bahu: [] },
+    dvitIyA: { eka: [], dvi: [], bahu: [] },
+    tFtIyA: { eka: [], dvi: [], bahu: [] },
+    caturTI: { eka: [], dvi: [], bahu: [] },
+    paYcamI: { eka: [], dvi: [], bahu: [] },
+    zazWI: { eka: [], dvi: [], bahu: [] },
+    saptamI: { eka: [], dvi: [], bahu: [] },
+    sambodana: { eka: [], dvi: [], bahu: [] },
+  };
+  for (const cell of cells) {
+    let vibhKey = cell.vibhakti;
+    if (vibhKey === 'prathamA') vibhKey = 'praTamA';
+    else if (vibhKey === 'tftIyA') vibhKey = 'tFtIyA';
+    else if (vibhKey === 'paJcamI') vibhKey = 'paYcamI';
+    else if (vibhKey === 'sambodhana') vibhKey = 'sambodana';
+
+    const vacKey: 'eka' | 'dvi' | 'bahu' = cell.vacana.startsWith('dvi')
+      ? 'dvi'
+      : cell.vacana.startsWith('bahu')
+        ? 'bahu'
+        : 'eka';
+
+    if (matrix[vibhKey]) matrix[vibhKey][vacKey] = cell.forms;
+  }
+  return matrix;
+}
+
+function dedupeTables<T extends { stem: string; linga: string; cells: any[] }>(tables: T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const t of tables) {
+    const key = `${t.stem}|${t.linga}|${JSON.stringify(t.cells)}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(t);
+    }
+  }
+  return out;
+}
+
 export function handleWord(word: string, options: WordCommandOptions): void {
   const format: OutputFormat = options.json ? 'json' : (options.format || 'table');
   const script: ScriptType = options.script || 'slp1';
@@ -70,33 +114,10 @@ export function handleWord(word: string, options: WordCommandOptions): void {
       };
       sections.push(formatSubanta(matrix, shabdaMatches[0].word, shabdaMatches[0].linga, script, format));
     } else if (wasmRes.tables && wasmRes.tables.length > 0) {
-      const primaryTable = wasmRes.tables[0];
-      const matrix: Record<string, { eka: string[]; dvi: string[]; bahu: string[] }> = {
-        praTamA: { eka: [], dvi: [], bahu: [] },
-        dvitIyA: { eka: [], dvi: [], bahu: [] },
-        tFtIyA: { eka: [], dvi: [], bahu: [] },
-        caturTI: { eka: [], dvi: [], bahu: [] },
-        paYcamI: { eka: [], dvi: [], bahu: [] },
-        zazWI: { eka: [], dvi: [], bahu: [] },
-        saptamI: { eka: [], dvi: [], bahu: [] },
-        sambodana: { eka: [], dvi: [], bahu: [] },
-      };
-      for (const cell of primaryTable.cells) {
-        let vibhKey = cell.vibhakti as string;
-        if (vibhKey === 'prathamA') vibhKey = 'praTamA';
-        if (vibhKey === 'tftIyA') vibhKey = 'tFtIyA';
-        if (vibhKey === 'paJcamI') vibhKey = 'paYcamI';
-        if (vibhKey === 'sambodhana') vibhKey = 'sambodana';
-
-        let vacKey: 'eka' | 'dvi' | 'bahu' = 'eka';
-        if (cell.vacana.startsWith('dvi')) vacKey = 'dvi';
-        else if (cell.vacana.startsWith('bahu')) vacKey = 'bahu';
-
-        if (matrix[vibhKey]) {
-          matrix[vibhKey][vacKey] = cell.forms;
-        }
+      for (const tbl of dedupeTables(wasmRes.tables)) {
+        const matrix = wasmCellsToMatrix(tbl.cells);
+        sections.push(formatSubanta(matrix, tbl.stem, tbl.linga, script, format));
       }
-      sections.push(formatSubanta(matrix, primaryTable.stem, primaryTable.linga, script, format));
     }
 
     console.log(sections.join('\n\n'));
@@ -145,37 +166,12 @@ export function handleWord(word: string, options: WordCommandOptions): void {
     }
   }
 
-  // If WASM tables exist, render the primary reading's declension table
+  // Render all unique derived candidate declension tables
   if (wasmRes.tables && wasmRes.tables.length > 0) {
-    const primaryTable = wasmRes.tables[0];
-    const matrix: Record<string, { eka: string[]; dvi: string[]; bahu: string[] }> = {
-      praTamA: { eka: [], dvi: [], bahu: [] },
-      dvitIyA: { eka: [], dvi: [], bahu: [] },
-      tFtIyA: { eka: [], dvi: [], bahu: [] },
-      caturTI: { eka: [], dvi: [], bahu: [] },
-      paYcamI: { eka: [], dvi: [], bahu: [] },
-      zazWI: { eka: [], dvi: [], bahu: [] },
-      saptamI: { eka: [], dvi: [], bahu: [] },
-      sambodana: { eka: [], dvi: [], bahu: [] },
-    };
-
-    for (const cell of primaryTable.cells) {
-      let vibhKey = cell.vibhakti as string;
-      if (vibhKey === 'prathamA') vibhKey = 'praTamA';
-      if (vibhKey === 'tftIyA') vibhKey = 'tFtIyA';
-      if (vibhKey === 'paJcamI') vibhKey = 'paYcamI';
-      if (vibhKey === 'sambodhana') vibhKey = 'sambodana';
-
-      let vacKey: 'eka' | 'dvi' | 'bahu' = 'eka';
-      if (cell.vacana.startsWith('dvi')) vacKey = 'dvi';
-      else if (cell.vacana.startsWith('bahu')) vacKey = 'bahu';
-
-      if (matrix[vibhKey]) {
-        matrix[vibhKey][vacKey] = cell.forms;
-      }
-    }
-
     console.log(pc.bold('Derived Declension Grid:'));
-    console.log(renderSubantaTable(matrix, primaryTable.stem, primaryTable.linga, script));
+    for (const tbl of dedupeTables(wasmRes.tables)) {
+      const matrix = wasmCellsToMatrix(tbl.cells);
+      console.log(renderSubantaTable(matrix, tbl.stem, tbl.linga, script));
+    }
   }
 }

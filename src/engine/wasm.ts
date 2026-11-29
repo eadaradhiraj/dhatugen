@@ -271,4 +271,83 @@ export class WasmEngine {
       return [];
     }
   }
+
+  /** Map display family + table ('ting' | 'krut') to engine category string. */
+  static engineCategory(family: string, table: 'ting' | 'krut'): string {
+    try {
+      const res = JSON.parse(rawWasm().engine_category(family, table));
+      return res && res.ok && res.category ? res.category : (table === 'krut' ? 'krut' : 'ting');
+    } catch {
+      return table === 'krut' ? 'krut' : 'ting';
+    }
+  }
+
+  /** Derive prefixed krdanta rows ({base, m, f, n} in Devanagari). */
+  static derivePrefixedKrut(
+    stack: string,
+    baseindex: string,
+    family: string,
+    krtDeva: string,
+    upstreamRowsDeva: Array<{ base: string; m: string; f: string; n: string }>,
+    slp1Dhatu: string,
+    category: string,
+    note: string = '',
+    pinnedCell: string = ''
+  ): Array<{ base: string; m: string; f: string; n: string }> {
+    try {
+      const res = JSON.parse(
+        rawWasm().derive_prefixed_krut(
+          stack,
+          baseindex,
+          family,
+          krtDeva,
+          JSON.stringify(upstreamRowsDeva),
+          slp1Dhatu,
+          category,
+          note,
+          pinnedCell
+        )
+      );
+      return res && res.ok && Array.isArray(res.rows) ? res.rows : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /** Fallback cell-level krdanta prefixing for one upstream row (Devanagari). */
+  static prefixedKrutRow(
+    stack: string,
+    krtDeva: string,
+    upstreamRowsDeva: Array<{ base: string; m: string; f: string; n: string }>,
+    rowIndex: number,
+    slp1Dhatu: string,
+    category: string,
+    note: string = '',
+    pinnedCell: string = ''
+  ): { base: string; m: string; f: string; n: string } | null {
+    try {
+      const res = JSON.parse(
+        rawWasm().prefixed_krut_row(
+          stack,
+          krtDeva,
+          JSON.stringify(upstreamRowsDeva),
+          rowIndex,
+          slp1Dhatu,
+          category,
+          note,
+          pinnedCell
+        )
+      );
+      if (!(res && res.ok && res.row)) return null;
+      const cell = (v: unknown) => (Array.isArray(v) && v.length ? v.join('/') : '');
+      return {
+        base: cell(res.row.base),
+        m: cell(res.row.m),
+        f: cell(res.row.f),
+        n: cell(res.row.n),
+      };
+    } catch {
+      return null;
+    }
+  }
 }

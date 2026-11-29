@@ -101,17 +101,62 @@ export function handleSubanta(
       return;
     }
 
-    // Fallback: look up participle stem in dhatu.participles
-    const participles = entry.participles[family] || {};
-    for (const [p, val] of Object.entries(participles)) {
-      if (transliterate(p, 'slp1').toLowerCase() === krtName) {
-        if (typeof val === 'string') {
-          const parts = val.split(',');
-          stem = gender === 'm' ? (parts[1] || parts[0]) : gender === 'f' ? (parts[2] || parts[0]) : (parts[3] || parts[0]);
-        } else if (val && typeof val === 'object') {
-          stem = gender === 'm' ? (val.m || val.base) : gender === 'f' ? (val.f || val.base) : (val.n || val.base);
+    // Derive prefixed krt stem live via WASM when no fixture covers it
+    if (prefix) {
+      const engineFamily = family === 'krut' ? 'shuddha' : family.replace(/_krut$/, '');
+      const engineCat = WasmEngine.engineCategory(engineFamily, 'krut');
+      const slp1Dhatu = entry.info.find(i => i.name === 'OpadeSikasvarUpam')?.value || entry.id;
+      const note = entry.info.find(i => i.name === 'DAturUpanandinIwippaRI')?.value || '';
+      const participles = entry.participles[family] || {};
+      let matchedPrat = krtName;
+      const upstreamDeva: Array<{ base: string; m: string; f: string; n: string }> = [];
+      for (const [p, val] of Object.entries(participles)) {
+        if (transliterate(p, 'slp1').toLowerCase() === krtName) {
+          matchedPrat = p;
+          const items = Array.isArray(val) ? val : [val];
+          for (const item of items) {
+            const obj = typeof item === 'string'
+              ? { base: item.split(',')[0] || '', m: item.split(',')[1] || '', f: item.split(',')[2] || '', n: item.split(',')[3] || '' }
+              : { base: item?.base || '', m: item?.m || '', f: item?.f || '', n: item?.n || '' };
+            upstreamDeva.push({
+              base: obj.base ? transliterate(obj.base, 'deva', 'slp1') : '',
+              m: obj.m ? transliterate(obj.m, 'deva', 'slp1') : '',
+              f: obj.f ? transliterate(obj.f, 'deva', 'slp1') : '',
+              n: obj.n ? transliterate(obj.n, 'deva', 'slp1') : '',
+            });
+          }
+          break;
         }
-        break;
+      }
+      const derived = WasmEngine.derivePrefixedKrut(
+        prefix,
+        entry.id,
+        engineFamily,
+        transliterate(matchedPrat, 'deva', 'slp1'),
+        upstreamDeva,
+        slp1Dhatu,
+        engineCat,
+        note,
+        ''
+      );
+      if (derived.length > 0 && derived[0].base) {
+        stem = transliterate(derived[0].base.split('/')[0].trim(), 'slp1', 'deva');
+      }
+    }
+
+    // Fallback: look up unprefixed participle stem in dhatu.participles
+    if (!stem) {
+      const participles = entry.participles[family] || {};
+      for (const [p, val] of Object.entries(participles)) {
+        if (transliterate(p, 'slp1').toLowerCase() === krtName) {
+          if (typeof val === 'string') {
+            const parts = val.split(',');
+            stem = gender === 'm' ? (parts[1] || parts[0]) : gender === 'f' ? (parts[2] || parts[0]) : (parts[3] || parts[0]);
+          } else if (val && typeof val === 'object') {
+            stem = gender === 'm' ? (val.m || val.base) : gender === 'f' ? (val.f || val.base) : (val.n || val.base);
+          }
+          break;
+        }
       }
     }
   }
