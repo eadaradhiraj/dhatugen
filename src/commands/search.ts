@@ -381,6 +381,14 @@ if (!options.dhatu && fs.existsSync(shardDir)) {
             loadedSplitShards.add(cacheKey);
           }
         }
+        const subKey = `u${s.shard}`;
+        if (!loadedSplitShards.has(subKey)) {
+          const subFile = path.join(shardDir, 'sub', `shard-${shardNum}.index.json`);
+          if (fs.existsSync(subFile)) {
+            WasmEngine.indexLoadKey(subKey, fs.readFileSync(subFile, 'utf8'));
+            loadedSplitShards.add(subKey);
+          }
+        }
         const vHits = WasmEngine.verifySplit(splitQueryStr, s.stack, s.base);
         for (const vh of vHits) {
           if (results.length >= limit) break;

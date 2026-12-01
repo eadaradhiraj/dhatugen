@@ -63,4 +63,10 @@ describe('WASM Engine Bindings', () => {
     const lyap = WasmEngine.derivePrefixedKrut('अपि', '01.0001', 'shuddha', 'ल्यप्', [], 'BU', 'krut', '', '');
     expect(lyap.some(r => r.base === 'अपिभूय')).toBe(true);
   });
+
+  it('splits retroflex satva upasarga forms (अभिष्टुवन्तः -> अभि + स्तुवन्तः)', () => {
+    expect(WasmEngine.splitInit(['अभि', 'प्र'])).toBe(true);
+    const splits = WasmEngine.splitQuery('अभिष्टुवन्तः', 256);
+    expect(splits.some(s => s.stack === 'अभि' && s.base === 'स्तुवन्तः')).toBe(true);
+  });
 });
