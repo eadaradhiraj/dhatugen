@@ -65,8 +65,14 @@ describe('WASM Engine Bindings', () => {
   });
 
   it('splits retroflex satva upasarga forms (अभिष्टुवन्तः -> अभि + स्तुवन्तः)', () => {
-    expect(WasmEngine.splitInit(['अभि', 'प्र'])).toBe(true);
+    expect(WasmEngine.splitInit(['अभि', 'प्र', 'परि', 'सम्'])).toBe(true);
     const splits = WasmEngine.splitQuery('अभिष्टुवन्तः', 256);
     expect(splits.some(s => s.stack === 'अभि' && s.base === 'स्तुवन्तः')).toBe(true);
+
+    const sutSplits = WasmEngine.splitQuery('परिष्करोति', 256);
+    expect(sutSplits.some(s => s.stack === 'परि' && s.base === 'करोति')).toBe(true);
+
+    const augSplits = WasmEngine.splitQuery('अभ्यषेधत्', 256);
+    expect(augSplits.some(s => s.stack === 'अभि' && s.base === 'असेधत्')).toBe(true);
   });
 });
