@@ -75,4 +75,27 @@ describe('WASM Engine Bindings', () => {
     const augSplits = WasmEngine.splitQuery('अभ्यषेधत्', 256);
     expect(augSplits.some(s => s.stack === 'अभि' && s.base === 'असेधत्')).toBe(true);
   });
+
+  it('enforces 8.3.68 vs 8.3.65 gating on अवष्टुब्धः and ranks a-m first', () => {
+    expect(WasmEngine.splitInit(['अव', 'वि'])).toBe(true);
+    const krtShard = JSON.stringify({
+      v: 1,
+      forms: {
+        'स्तुब्धः': [
+          ['01.0460', 'k', 'shuddha', 'क्त', 0, 'm'],
+          ['09.0008', 'k', 'shuddha', 'क्त', 0, 'm'],
+        ],
+        'स्तब्धः': [['09.0007', 'k', 'shuddha', 'क्त', 0, 'm']],
+      },
+    });
+    expect(WasmEngine.indexLoadKey('test_ava_st', krtShard)).toBe(true);
+    expect(WasmEngine.verifySplit('अवष्टुब्धः', 'अव', 'स्तुब्धः')).toHaveLength(0);
+    expect(WasmEngine.verifySplit('अवष्टब्धः', 'अव', 'स्तब्धः').some(h => h.baseindex === '09.0007')).toBe(true);
+    expect(WasmEngine.verifySplit('विष्टुब्धः', 'वि', 'स्तुब्धः').some(h => h.baseindex === '01.0460')).toBe(true);
+
+    const an = WasmEngine.subantaAnalyze('अवष्टुब्धः');
+    expect(an.ok).toBe(true);
+    expect(an.analyses[0].stem).toBe('अवष्टुब्ध');
+    expect(an.analyses[0].class).toBe('a-m');
+  });
 });
