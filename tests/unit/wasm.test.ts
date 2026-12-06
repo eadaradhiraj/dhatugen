@@ -98,4 +98,38 @@ describe('WASM Engine Bindings', () => {
     expect(an.analyses[0].stem).toBe('अवष्टुब्ध');
     expect(an.analyses[0].class).toBe('a-m');
   });
+
+  it('drops nuM on abhyasta prefixed शतृ (अनु + 02.0070 -> अनुशासत्/अनुशासद्, अनुशासती)', () => {
+    const satf = WasmEngine.derivePrefixedKrut(
+      'अनु',
+      '02.0070',
+      'shuddha',
+      'शतृ',
+      [{ base: 'शासत्', m: 'शासत्/शासद्', f: 'शासती', n: 'शासत्/शासद्' }],
+      'SAsu~',
+      'krut',
+      '',
+      ''
+    );
+    expect(satf.length).toBeGreaterThan(0);
+    expect(satf[0].m).toBe('अनुशासत्/अनुशासद्');
+    expect(satf[0].f).toBe('अनुशासती');
+    expect(satf[0].n).toBe('अनुशासत्/अनुशासद्');
+  });
+
+  it('ranks direct सम् + उद् + मिषन्ति within top 48 splits for समुन्मिषन्ति', () => {
+    expect(
+      WasmEngine.splitInit([
+        'प्र', 'परा', 'अप', 'सम्', 'अनु', 'अव', 'निस्', 'निर्', 'दुस्', 'दुर्', 'वि', 'आ',
+        'नि', 'अधि', 'अपि', 'अति', 'सु', 'उत्', 'उद्', 'अभि', 'प्रति', 'परि', 'उप',
+        'दुर् + वि', 'दुस् + वि', 'सम् + उत्', 'सम् + उद्', 'सम् + अधि', 'अधि + आ', 'अनु + आ', 'सम् + आ',
+        'वि + अति', 'वि + नि', 'प्रति + आ', 'सम् + प्र', 'सम् + उप', 'अनु + प्र', 'सम् + उप + आ',
+        'प्रादुस्', 'आविस्', 'अन्तर्', 'तिरस्', 'अलम्', 'पुरस्', 'नमस्', 'साक्षात्',
+      ])
+    ).toBe(true);
+    const splits = WasmEngine.splitQuery('समुन्मिषन्ति', 256);
+    const idx = splits.findIndex(s => s.stack === 'सम् + उद्' && s.base === 'मिषन्ति');
+    expect(idx).toBeGreaterThanOrEqual(0);
+    expect(idx).toBeLessThan(48);
+  });
 });

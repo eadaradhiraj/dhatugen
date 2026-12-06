@@ -167,16 +167,18 @@ export function handleKrut(dhatuIdOrName: string, options: KrutCommandOptions): 
     return;
   }
 
+  const tr = (s: string) => transliterate(s, script, 'slp1');
+
   if (format === 'json') {
     const raw = {
       dhatu: entry.id,
       family,
       participles: rows.map(r => ({
-        pratyaya: transliterate(r.pratyaya, script),
-        base: transliterate(r.base, script),
-        m: transliterate(r.m, script),
-        f: transliterate(r.f, script),
-        n: transliterate(r.n, script),
+        pratyaya: tr(r.pratyaya),
+        base: tr(r.base),
+        m: tr(r.m),
+        f: tr(r.f),
+        n: tr(r.n),
       })),
     };
     console.log(JSON.stringify(raw, null, 2));
@@ -185,11 +187,11 @@ export function handleKrut(dhatuIdOrName: string, options: KrutCommandOptions): 
 
   const headers = ['Pratyaya', 'Base Stem', 'Masculine (m)', 'Feminine (f)', 'Neuter (n)'];
   const tableRows = rows.map(r => [
-    transliterate(r.pratyaya, script, 'slp1'),
-    transliterate(r.base, script, 'slp1'),
-    transliterate(r.m, script, 'slp1'),
-    transliterate(r.f, script, 'slp1'),
-    transliterate(r.n, script, 'slp1'),
+    tr(r.pratyaya),
+    tr(r.base),
+    tr(r.m),
+    tr(r.f),
+    tr(r.n),
   ]);
 
   const output = formatOutput(
